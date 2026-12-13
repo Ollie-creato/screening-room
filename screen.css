@@ -3,6 +3,8 @@
 body{margin:0 auto;width:min(1440px,94%);padding:0 12px max(35px,env(safe-area-inset-bottom))}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 32% 5%,#1a2e3d63,transparent 58%)}
 [hidden]{display:none!important}
+#opening{margin-top:16px;min-height:44px;padding:10px 17px;border-radius:22px;background:#6fe4c819;color:var(--mint);font-size:15px;font-weight:600;letter-spacing:-.01em}
+#opening:hover{background:#6fe4c827}
 #icons{position:absolute}
 button,select,a{-webkit-tap-highlight-color:transparent;font:inherit;color:inherit;cursor:pointer;background:none;text-decoration:none;border:0;text-align:left;touch-action:manipulation}
 button{padding:0}

@@ -187,7 +187,8 @@ async function start(){
     key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
     id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).slice(0,10).map(i=>i.toString(16).padStart(2,'0')).join('');
     // Isolate both cached chunks and the saved playback position by cut.
-    id+=new URLSearchParams(location.search).get('v')==='3'?'/v3':'/v4';
+    const edition=new URLSearchParams(location.search).get('v');
+    id+=edition==='5'?'/v5':edition==='3'?'/v3':'/v4';
     bytes.fill(0);
     tab=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     meta=JSON.parse(new TextDecoder().decode(await openBlock('index')));
@@ -195,6 +196,23 @@ async function start(){
     if(e.message==='missing'||e.name==='OperationError')gate('Видео не найдено','Проверьте, что ссылка скопирована полностью. Если ее обновили, откройте последнее сообщение.',true);
     else gate('Не удалось загрузить видео','Проверьте подключение к интернету и попробуйте снова.',true);
     return;
+  }
+  const opening=id.endsWith('/v5');
+  if(opening||id.endsWith('/v4')){
+    // This comparison stays inside the same unlocked viewing session.
+    const swap=$('#opening');
+    swap.hidden=false;
+    swap.textContent=opening?'К полной версии · 25:13':'Новое вступление · 0:19';
+    swap.onclick=()=>{
+      const next=new URL(location.href);
+      next.searchParams.set('v',opening?'4':'5');
+      location.assign(next.href);
+    };
+  }
+  if(opening){
+    $('#speakers').hidden=true;
+    $('#chapters').textContent='По кадрам';
+    $('#scenes').textContent='Склейки';
   }
   $('#title').textContent=meta.title;
   $('#version').textContent=meta.version;
