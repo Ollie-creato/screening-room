@@ -187,7 +187,7 @@ async function start(){
     key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
     id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).slice(0,10).map(i=>i.toString(16).padStart(2,'0')).join('');
     // Isolate both cached chunks and the saved playback position by cut.
-    id+='/v2';
+    id+='/v3';
     bytes.fill(0);
     tab=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     meta=JSON.parse(new TextDecoder().decode(await openBlock('index')));
