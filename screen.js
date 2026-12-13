@@ -44,7 +44,7 @@ function highlight(){
 }
 function showMenu(next){
   mode=next;
-  for(const name of ['chapters','scenes'])$('#'+name).setAttribute('aria-pressed',String(name===mode));
+  for(const name of ['chapters','scenes','speakers'])$('#'+name).setAttribute('aria-pressed',String(name===mode));
   const list=$('#list');
   list.replaceChildren();
   meta[mode].forEach(item=>{
@@ -128,6 +128,7 @@ async function initStream(){
 function bind(){
   $('#chapters').onclick=()=>showMenu('chapters');
   $('#scenes').onclick=()=>showMenu('scenes');
+  $('#speakers').onclick=()=>showMenu('speakers');
   cover.onclick=()=>jump(now());
   $('#back').onclick=()=>jump(now()-10);
   $('#ahead').onclick=()=>jump(now()+10);
@@ -185,6 +186,8 @@ async function start(){
     const bytes=bin64(token+'=');
     key=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
     id=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).slice(0,10).map(i=>i.toString(16).padStart(2,'0')).join('');
+    // Isolate both cached chunks and the saved playback position by cut.
+    id+='/v2';
     bytes.fill(0);
     tab=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
     meta=JSON.parse(new TextDecoder().decode(await openBlock('index')));
