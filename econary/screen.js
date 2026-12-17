@@ -4,7 +4,7 @@ const v=$('video'),cover=$('#cover'),save=$('#save'),download=$('#download');
 const now=()=>v.currentTime||0;
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const enc=new TextEncoder();
-let meta,key,id,tab,mode='chapters',savedAt=0,local='',pending,reading=false,full=false;
+let meta,key,id,tab,revision,mode='chapters',savedAt=0,local='',pending,reading=false,full=false;
 const remembered=()=>{try{return Number(localStorage.getItem('at-'+id))||0;}catch{return 0;}};
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 function message(text,recover=false) {
@@ -22,13 +22,10 @@ window.addEventListener('hashchange',()=>location.reload());
 async function openBlock(label) {
   for(let n=0;;n++){
     try {
-      const file=await fetch('./media/'+id+'/'+label+'.bin',{credentials:'omit',cache:n?'reload':'force-cache',referrerPolicy:'no-referrer'});
-      if(file.status===404 && label==='index') throw Error('missing');
-      if(!file.ok)throw Error('offline');
-      const buf=new Uint8Array(await file.arrayBuffer());
+      const buf=await self.econaryBlock(revision,id,label,n);
       return await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.subarray(0,12),additionalData:enc.encode(String(label))},key,buf.subarray(12));
     }catch(e) {
-      if(e.message==='missing'||n>=2)throw e;
+      if(n>=3||e.name==='OperationError')throw e;
       await pause(450*(n+1));
     }
   }
@@ -112,16 +109,22 @@ async function prepare(asPlayer){
 async function initStream(){
   if(!('serviceWorker' in navigator))return false;
   const sw=navigator.serviceWorker;
-  const workerURL=new URL('./stream.js',location.href).href;
+  const workerURL=new URL('./stream.js?v=2',location.href).href;
   const controlled=()=>sw.controller?.scriptURL===workerURL;
   sw.addEventListener('message',e=>{
     if(e.source?.scriptURL===workerURL && e.data?.tab===tab && e.ports[0]){
-      e.ports[0].postMessage({id,key,step:meta.step,length:meta.length});
+      e.ports[0].postMessage({id,key,revision,step:meta.step,length:meta.length});
     }
   });
-  await sw.register('./stream.js',{scope:'./',updateViaCache:'none'});
+  await sw.register('./stream.js?v=2',{scope:'./',updateViaCache:'none'});
   await sw.ready;
-  if(!controlled())await new Promise(r=>sw.addEventListener('controllerchange',r,{once:true}));
+  if(!controlled())await new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);sw.removeEventListener('controllerchange',changed);resolve();};
+    const changed=()=>{if(controlled())finish();};
+    const timer=setTimeout(finish,3500);
+    sw.addEventListener('controllerchange',changed);
+    changed();
+  });
   return controlled();
 }
 function bind(){
@@ -177,6 +180,12 @@ function bind(){
 }
 async function start(){
   const token=location.hash.slice(1);
+  const versions=new URLSearchParams(location.search).getAll('rev');
+  // Links sent before the migration contain only a key. Resolve the last legacy cut.
+  revision=versions.length===0?'312152ef4e4d330ecdfdb67ae772cb3966d0a286':versions[0];
+  if(versions.length>1||!/^[a-f0-9]{40}$/.test(revision)){
+    gate('Нужна полная ссылка','Откройте ссылку из сообщения целиком.');return;
+  }
   if(!/^[A-Za-z0-9_-]{43}$/.test(token)){
     gate('Нужна полная ссылка','Откройте ссылку из сообщения целиком, включая все символы после знака #.');return;
   }

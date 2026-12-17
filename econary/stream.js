@@ -1,4 +1,5 @@
 'use strict';
+importScripts('./source-v2.js');
 // A playback session belongs to one open tab. No plaintext or key is stored.
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -22,14 +23,12 @@ async function requestSession(tab, clientId) {
   });
 }
 async function read(session,n) {
-  const name = session.id+'/'+n;
+  const name = session.revision+'/'+session.id+'/'+n;
   if (!blocks.has(name)) {
     const job = (async()=>{
       for(let attempt=0;;attempt++){
         try {
-          const resp = await fetch(new URL('media/'+name+'.bin',scope),{cache:attempt?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
-          if(!resp.ok) throw Error('media');
-          const file = new Uint8Array(await resp.arrayBuffer());
+          const file = await self.econaryBlock(session.revision,session.id,n,attempt);
           const data = await crypto.subtle.decrypt({name:'AES-GCM',iv:file.subarray(0,12),additionalData:new TextEncoder().encode(String(n))},session.key,file.subarray(12));
           if(data.byteLength!==Math.min(session.step, session.length-n*session.step))throw Error('size');
           return new Uint8Array(data);
